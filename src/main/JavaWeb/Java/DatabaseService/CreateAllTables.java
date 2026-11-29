@@ -175,7 +175,7 @@ public class CreateAllTables extends DatabaseInit {
             boolean indexed = false;
             String indexName = "UQ_GEN_" + table;
             try (java.sql.ResultSet indexes = connection.getMetaData().getIndexInfo(connection.getCatalog(), null, table, true, false)) {
-                while (indexes.next()) if (indexName.equalsIgnoreCase(indexes.getString("INDEX_NAME")) || indexName.replace("IDX_SUMBRIM_", "IDX_SUMBRIM_").equalsIgnoreCase(indexes.getString("INDEX_NAME"))) indexed = true;
+                while (indexes.next()) if (indexName.equalsIgnoreCase(indexes.getString("INDEX_NAME"))) indexed = true;
             }
             if (!indexed) try (java.sql.Statement statement = connection.createStatement()) {
                 statement.executeUpdate("CREATE UNIQUE INDEX " + indexName + " ON " + table + " (GENERATION)");

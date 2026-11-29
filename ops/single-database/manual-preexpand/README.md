@@ -17,7 +17,7 @@ This helper does not establish an exclusive lock or safely reconcile an interrup
 3. On each server separately, copy this script to a root-owned private staging path and verify its SHA-256 against the reviewed release. Create a **new**, root-owned mode-0600 manifest file containing only:
 
    ```json
-   {"wars":{"ROOT.war":"<64-lowercase-hex>","Investment_and_Financial_Management.war":"<64-lowercase-hex>","murmwick.war":"<64-lowercase-hex>","ucost.war":"<64-lowercase-hex>","vellrill.war":"<64-lowercase-hex>"}}
+   {"wars":{"ROOT.war":"<64-lowercase-hex>","sumbrim.war":"<64-lowercase-hex>","murmwick.war":"<64-lowercase-hex>","ucost.war":"<64-lowercase-hex>","vellrill.war":"<64-lowercase-hex>"}}
    ```
 
    Replace each placeholder with the actual independently reviewed SHA-256. Verify the five installed `webapps` WARs match these values. Record the manifest's SHA-256 and a new UUID; never reuse an uncertain run ID. The same manifest can only be used on both hosts if the reviewed installed WAR hashes are identical.

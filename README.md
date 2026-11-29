@@ -55,7 +55,7 @@ Account deletion removes related transactions and complete paired transfers, rev
 
 ## HTTP identity contract
 
-Successful login/read responses expose `userGeneration`. Mutation requests send it in `X-SUMBRIM-User-Generation`. List rows expose `generation`; edits/deletes submit the captured value. Income/expense requests include `platformGeneration`; transfers include `fromPlatformGeneration` and `toPlatformGeneration`. Selectors expose account generations. Missing/stale identities fail closed, so old pages cannot change a replacement row that reuses an integer ID. The UI and bank importers preserve the identities captured when data were selected.
+Successful login/read responses expose `userGeneration`. Mutation requests send it in `X-Sumbrim-User-Generation`. List rows expose `generation`; edits/deletes submit the captured value. Income/expense requests include `platformGeneration`; transfers include `fromPlatformGeneration` and `toPlatformGeneration`. Selectors expose account generations. Missing/stale identities fail closed, so old pages cannot change a replacement row that reuses an integer ID. The UI and bank importers preserve the identities captured when data were selected.
 
 Keep HTTPS, same-origin checks, Secure/HttpOnly cookies and the existing ten-minute session timeout. The reverse proxy must overwrite Host and forwarding headers; only loopback forwarding is trusted. Public registration remains controlled by the existing servlet policy. Lists default to 100 rows per page and enforce a server-side limit.
 

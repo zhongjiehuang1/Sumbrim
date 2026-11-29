@@ -8,7 +8,7 @@ HOME_DIR = P.home()
 PRIVATE = HOME_DIR / 'Library/Application Support/ServerRecovery/Private'
 WORK = PRIVATE / 'Work'
 STAGING = WORK / 'Flat_Database_Snapshots'
-BACKUPS = HOME_DIR / 'Library/CloudStorage/OneDrive-Personal/Zhongjie_Huang_s_Database/Historical_Archives/Database_Backups'
+BACKUPS = WORK / 'Single_Database_Backup/Candidates'
 NODE = HOME_DIR / '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node'
 ENV = P(__file__).resolve().parent / 'recovery_envelope.cjs'
 ENV_SHA = '5e22f75a7dab7b366ad34a8bab9e52ea19e27da49c9f05952b0e1aae0c315f7d'
@@ -72,14 +72,16 @@ def summary(manifest, counts):
     lines += [f'| `{name}` | {counts[name]["BASE TABLE"]} | {counts[name]["VIEW"]} |' for name in manifest['schemas']]
     lines += ['', 'The `information_schema`, `performance_schema` and `sys` system schemas are not exported as data. '
               'The `mysql` system schema is not dumped wholesale; account and grant information is kept in the separate encrypted file. '
-              'The original full backup also contains separately stored server-configuration archives.', '',
-              'Keep recovery keys outside OneDrive. A separate isolated-restore receipt must match this folder’s `MANIFEST.json`.', '']
+              'Server configuration archives are not included in this database-only backup.', '',
+              'Keep recovery keys outside OneDrive. An isolated restore has not been performed unless a matching verification receipt is included.', '']
     return '\n'.join(lines)
 
 def prepare(backup, expected_sha):
     backup = P(backup)
     require(backup.is_absolute() and backup.parent == BACKUPS and backup.is_dir() and not backup.is_symlink(),
             'Use an existing reviewed recovery backup directory')
+    for directory in (WORK, BACKUPS.parent, BACKUPS, backup):
+        private_directory(directory)
     manifest_path = backup / 'MANIFEST.json'; private_file(manifest_path)
     require(re.fullmatch(r'[0-9a-f]{64}', expected_sha or '') and sha(manifest_path) == expected_sha, 'Manifest hash mismatch')
     manifest = json.loads(manifest_path.read_bytes()); run = str(uuid.UUID(manifest['runId']))
@@ -109,8 +111,9 @@ def prepare(backup, expected_sha):
     for name in NAMES:copy_new(backup / name, dest / name)
     flat = dict(manifest);flat['files'] = [items[name] for name in NAMES];flat['configurationFromBothServers'] = False
     flat['flatDatabaseOnly'] = True;flat['sourceBackupManifestSha256'] = expected_sha
-    flat['sourceBackupDirectory'] = backup.name
-    flat['flatScope'] = 'Non-system database SQL and encrypted account/grant reference; server configurations remain in the source backup.'
+    for field in ('vellrillConfigurationRequiredAndCaptured', 'configurationCapturePerFileStableNotAtomicAcrossHosts', 'databaseConfigurationIsReferenceNotAutomaticFreshHostInstall'):
+        flat.pop(field, None)
+    flat['flatScope'] = 'Encrypted non-system database SQL and account/grant reference; server configuration archives are not included.'
     write_new(dest / 'MANIFEST.json', (json.dumps(flat, indent=2, sort_keys=True) + '\n').encode())
     write_new(dest / 'DATABASE_SUMMARY.md', summary(manifest, counts).encode())
     print(json.dumps({'status':'PREPARED_NOT_RESTORE_TESTED','destination':str(dest),'manifestSha256':sha(dest/'MANIFEST.json'),

@@ -1,13 +1,17 @@
 """Read-only selected current configuration capture; writes encrypted-by-caller tar to stdout."""
-import argparse,datetime,grp,hashlib,io,json,os,pathlib,pwd,stat,subprocess,sys,tarfile
+import argparse,datetime,grp,hashlib,io,json,os,pathlib,pwd,re,stat,subprocess,sys,tarfile
 P=pathlib.Path;B=P('/var/lib/codex-validation');
+ROUTING_CONFIG_DIRS=(P('/etc/portfolio-apex'),P('/etc/node3-public-relay'),P('/etc/portfolio-monitor'))
+MONITOR_CODE_DIRS=(P('/usr/local/lib/portfolio-monitor'),P('/usr/local/lib/portfolio-mobile-metrics'))
+PRODUCT_CONFIG_PATH=re.compile(r'/var/lib/codex-validation/brand-release-[0-9]{8}/migration-config/(?:product-runtime\.env|sumbrim\.properties|murmwick\.properties)')
 class Refusal(Exception):pass
 def need(x):
  if not x:raise Refusal('configuration capture refused')
 def allowed(p):
- s=str(p);return any(s==r or s.startswith(r+'/') for r in ['/var/lib/codex-validation/app-config','/var/lib/codex-validation/tls','/var/lib/codex-validation/entry-tls','/var/lib/codex-validation/tomcat-atomic/conf','/var/lib/codex-validation/peer','/var/lib/codex-validation/peer-home','/var/lib/codex-validation/private','/var/lib/codex-validation/single-database','/var/lib/codex-validation/system-safety','/etc/mysql','/etc/ssh','/etc/letsencrypt','/etc/sysctl.d','/etc/ufw','/usr/local/lib/systemd/system','/etc/systemd/system','/usr/local/lib/four-project','/usr/share/ca-certificates','/etc/ssl','/root/.ssh','/home/ubuntu/.ssh','/home/codex-peer/.ssh','/var/lib/four-project-entry-node1/private','/var/lib/four-project-entry-node2/private']) or s in ('/var/lib/codex-validation/entry-formal.json','/etc/vellrill/entry.conf','/etc/vellrill/entry.conf','/etc/nginx/mime.types','/etc/alternatives/my.cnf','/dev/null','/etc/apt/sources.list','/etc/apt/sources.list.d/mysql-official.list','/etc/apt/keyrings/mysql-official.gpg','/usr/share/keyrings/ubuntu-archive-keyring.gpg','/etc/apparmor.d/usr.sbin.mysqld','/etc/apparmor.d/local/usr.sbin.mysqld','/etc/fstab','/etc/sysctl.conf','/etc/nftables.conf','/etc/passwd','/etc/group','/etc/os-release','/usr/lib/os-release','/usr/lib/systemd/system/certbot.service','/usr/lib/systemd/system/certbot.timer','/usr/lib/systemd/system/ufw.service','/usr/lib/systemd/system/nftables.service')
+ s=str(p);return any(s==r or s.startswith(r+'/') for r in ['/var/lib/codex-validation/app-config','/var/lib/codex-validation/tls','/var/lib/codex-validation/entry-tls','/var/lib/codex-validation/tomcat-atomic/conf','/var/lib/codex-validation/peer','/var/lib/codex-validation/peer-home','/var/lib/codex-validation/private','/var/lib/codex-validation/single-database','/var/lib/codex-validation/system-safety','/etc/mysql','/etc/ssh','/etc/letsencrypt','/etc/sysctl.d','/etc/ufw','/usr/local/lib/systemd/system','/etc/systemd/system','/usr/local/lib/four-project','/usr/share/ca-certificates','/etc/ssl','/root/.ssh','/home/ubuntu/.ssh','/home/codex-peer/.ssh','/var/lib/four-project-entry-node1/private','/var/lib/four-project-entry-node2/private']) or s in ('/var/lib/codex-validation/entry-formal.json','/etc/vellrill/entry.conf','/etc/monthly-public-quota.json','/usr/local/lib/monthly-public-quota/public_quota.py','/etc/nginx/mime.types','/etc/alternatives/my.cnf','/dev/null','/etc/apt/sources.list','/etc/apt/sources.list.d/mysql-official.list','/etc/apt/keyrings/mysql-official.gpg','/usr/share/keyrings/ubuntu-archive-keyring.gpg','/etc/apparmor.d/usr.sbin.mysqld','/etc/apparmor.d/local/usr.sbin.mysqld','/etc/fstab','/etc/sysctl.conf','/etc/nftables.conf','/etc/passwd','/etc/group','/etc/os-release','/usr/lib/os-release','/usr/lib/systemd/system/certbot.service','/usr/lib/systemd/system/certbot.timer','/usr/lib/systemd/system/ufw.service','/usr/lib/systemd/system/nftables.service')
 def checkpath(p):
- need(p.is_absolute() and '..' not in p.parts and allowed(p));return p
+ scoped_path=PRODUCT_CONFIG_PATH.fullmatch(str(p)) or any(p==root or root in p.parents for root in (*ROUTING_CONFIG_DIRS,*MONITOR_CODE_DIRS))
+ need(p.is_absolute() and '..' not in p.parts and (allowed(p) or scoped_path));return p
 chosen={};visiting=set()
 def add(p,follow=True):
  p=checkpath(P(p));need(str(p) not in visiting)
@@ -27,6 +31,27 @@ def tree(root):
 def optional(p):
  p=P(p)
  if p.exists() or p.is_symlink():add(p)
+def collect_product_and_monitoring_configuration(node):
+ environment=subprocess.check_output(['systemctl','show','codex-lab-tomcat.service','--property=EnvironmentFiles','--value'],text=True,timeout=15)
+ for item in environment.splitlines():
+  path=P(item.split(' (',1)[0])
+  if PRODUCT_CONFIG_PATH.fullmatch(str(path)) and path.name=='product-runtime.env':
+   add(path)
+ for name in ('sumbrim.properties','murmwick.properties','murmwick-intelligence.properties'):optional(B/'app-config'/name)
+ for root in ROUTING_CONFIG_DIRS:
+  if root.is_dir():tree(root)
+ for root in MONITOR_CODE_DIRS:
+  if root.is_dir():
+   for source in sorted(root.glob('*.py')):add(source)
+ for name in ('portfolio-metrics@'+str(node)+'.service','portfolio-total@'+str(node)+'.service',
+              'portfolio-total@'+str(node)+'.socket','portfolio-traffic@'+str(node)+'.service',
+              'portfolio-traffic@'+str(node)+'.socket','portfolio-mobile-metrics.service',
+              'portfolio-visitor-peer.service','codex-node3-monitor-proxy.service'):
+  addunit(name,required=False)
+ optional('/usr/local/lib/four-project/node3_monitor_proxy.py')
+ for cert in ('zhongjiehuang.com','product-domains'):
+  for name in ('fullchain.pem','privkey.pem'):optional(P('/etc/letsencrypt/live')/cert/name)
+  optional(P('/etc/letsencrypt/renewal')/(cert+'.conf'))
 def addunit(name,required=True):
  r=subprocess.run(['systemctl','show',name,'--property=FragmentPath,DropInPaths,LoadState'],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,timeout=15,check=True);v=dict(x.split('=',1) for x in r.stdout.splitlines() if '=' in x);fragment=v.get('FragmentPath','')
  if fragment == '/run/systemd/system/'+name and v.get('LoadState') == 'masked':
@@ -70,24 +95,28 @@ def main():
  ap=argparse.ArgumentParser();ap.add_argument('--node',type=int,choices=(1,2),required=True);args=ap.parse_args();need(os.geteuid()==0);node=args.node
  entry=B/'entry-formal.json';add(entry);config=json.loads(entry.read_text());need(config.get('nodeId')==node and config.get('databaseTopology')=='single-database')
  apps=config.get('applications')
- need(isinstance(apps,dict) and set(apps) in ({'sumbrim','murmwick','ucost','portfolio'}, {'sumbrim','murmwick','ucost','portfolio'}))
- finance,workspace,knowledge = ('sumbrim','murmwick','vellrill') if 'sumbrim' in apps else ('sumbrim','murmwick','vellrill')
+ need(isinstance(apps,dict) and set(apps)=={'sumbrim','murmwick','ucost','portfolio'})
  for item in apps.values():
   for key in ('certificate','privateKey'):add(P(item[key]))
   host=item.get('hostname','');need(isinstance(host,str) and bool(host) and all(c.isalnum() or c in '.-' for c in host));optional(P('/etc/letsencrypt/renewal')/(host+'.conf'))
+ if P('/etc/systemd/system/monthly-public-quota.service').is_file():
+  addunit('monthly-public-quota.service')
+  add(P('/etc/monthly-public-quota.json'))
+  add(P('/usr/local/lib/monthly-public-quota/public_quota.py'))
  optional('/etc/letsencrypt/cli.ini')
  for d in ('pre','post','deploy'):
   hook=P('/etc/letsencrypt/renewal-hooks')/d
   if hook.exists():tree(hook)
- required=[f'{finance}-cluster.properties',f'{finance}-node{node}-environment.json',f'{workspace}.properties',f'{workspace}-security.json','ucost.properties','mysql-ca.pem','mysql-trust.p12','tomcat-atomic.env','security/tester-password']
+ required=['sumbrim.properties','murmwick.properties','vellrill.properties','ucost.properties',
+           'mysql-ca.pem','mysql-trust.p12','tomcat-atomic.env','security/tester-password']
  for name in required:add(B/'app-config'/name)
- for name in ('security/dbip-country-lite.mmdb',f'{knowledge}.properties'):optional(B/'app-config'/name)
- entry_include=P('/etc')/knowledge/'entry.conf'
+ optional(B/'app-config/security/dbip-country-lite.mmdb')
+ entry_include=P('/etc/vellrill/entry.conf')
  if entry_include.exists():
   add(entry_include)
-  for name in ('fullchain.pem','privkey.pem'):add(P('/etc/letsencrypt/live')/(knowledge+'.zhongjiehuang.com')/name)
-  add(P('/etc/letsencrypt/renewal')/(knowledge+'.zhongjiehuang.com.conf'))
- for root in (B/'tls',B/'entry-tls',B/'tomcat-atomic/conf'):tree(root)
+  for name in ('fullchain.pem','privkey.pem'):add(P('/etc/letsencrypt/live')/'vellrill.zhongjiehuang.com'/name)
+  add(P('/etc/letsencrypt/renewal')/'vellrill.zhongjiehuang.com.conf')
+ for root in (B/'tls',B/'tomcat-atomic/conf'):tree(root)
  for root in (B/'peer',B/'peer-home'):
   need(root.is_dir() and not root.is_symlink());add(root)
   for d,dirs,files in os.walk(root,followlinks=False):
@@ -99,7 +128,9 @@ def main():
  login='root' if node==1 else 'ubuntu';home=P(pwd.getpwnam(login).pw_dir);optional(home/'.ssh/authorized_keys')
  for name in ('tomcat','tunnel','entry-checker','nginx','mysql','reserve','reserve-policy'):addunit('codex-lab-'+name+'.service',required=(name!='mysql' or node==2))
  if node==2:addunit('codex-single-database-monitor.service')
+ collect_product_and_monitoring_configuration(node)
  for name in ('lab_entry.py','single_database_monitor.py','reserve_observer.py','reserve_policy.py','private_port_guard.py'):add(P('/usr/local/lib/four-project')/name)
+ optional('/usr/local/lib/four-project/mobile_origin.py')
  add(B/'system-safety/reserve.json');add(P('/etc/ssh/sshd_config'));tree('/etc/ssh/sshd_config.d');add(P('/etc/nginx/mime.types'))
  for p in ('/etc/apt/sources.list','/etc/apt/sources.list.d/mysql-official.list','/etc/apt/keyrings/mysql-official.gpg','/usr/share/keyrings/ubuntu-archive-keyring.gpg','/etc/fstab','/etc/sysctl.conf','/etc/passwd','/etc/group','/etc/os-release'):add(P(p))
  for p in ('/etc/apparmor.d/usr.sbin.mysqld','/etc/apparmor.d/local/usr.sbin.mysqld'):
@@ -114,7 +145,9 @@ def main():
  nginx=P('/var/lib')/('four-project-entry-node'+str(node))/'private/nginx.conf';add(nginx)
  if node==2:
   tree('/etc/mysql');add(B/'private/client.cnf')
-  for name in ('monitor.json','monitor.token','capacity-validation.json','health-client.cnf'):add(B/'single-database'/name)
+  for name in ('monitor.json','monitor.token','health-client.cnf'):add(B/'single-database'/name)
+  capacity=P(json.loads((B/'single-database/monitor.json').read_text())['capacityValidationFile'])
+  need(capacity.parent==B/'single-database');add(capacity)
  # Include only directory metadata for ancestors; never recurse over them.
  for p in list(chosen.values()):
   for parent in p.parents:

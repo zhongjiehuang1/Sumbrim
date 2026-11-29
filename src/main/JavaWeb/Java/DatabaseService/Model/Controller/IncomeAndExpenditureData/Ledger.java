@@ -18,7 +18,7 @@ public final class Ledger extends DatabaseService.DatabaseInit {
         if (!exists) try (Statement statement = connection.createStatement()) { statement.executeUpdate("ALTER TABLE INCOME_AND_EXPENDITURE_DATA ADD COLUMN JOURNAL_ID VARCHAR(36)"); }
         boolean indexed = false;
         try (ResultSet indexes = connection.getMetaData().getIndexInfo(connection.getCatalog(), null, "INCOME_AND_EXPENDITURE_DATA", false, false)) {
-            while (indexes.next()) if ("IDX_SUMBRIM_TRANSACTION_JOURNAL".equalsIgnoreCase(indexes.getString("INDEX_NAME")) || "IDX_SUMBRIM_TRANSACTION_JOURNAL".equalsIgnoreCase(indexes.getString("INDEX_NAME"))) indexed = true;
+            while (indexes.next()) if ("IDX_SUMBRIM_TRANSACTION_JOURNAL".equalsIgnoreCase(indexes.getString("INDEX_NAME"))) indexed = true;
         }
         if (!indexed) try (Statement statement = connection.createStatement()) { statement.executeUpdate("CREATE INDEX IDX_SUMBRIM_TRANSACTION_JOURNAL ON INCOME_AND_EXPENDITURE_DATA (JOURNAL_ID, USER_ID)"); }
     }

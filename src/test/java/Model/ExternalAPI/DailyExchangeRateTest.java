@@ -25,9 +25,12 @@ public class DailyExchangeRateTest {
         assertThrows(IllegalArgumentException.class, () -> ExchangeRate.validatedRates(fixture().put("USD", 2)));
     }
 
-    @Test public void recentPersistedSnapshotLoadsWithoutAProviderRequestAfterReload() throws Exception {
-        Path cache = Files.createTempFile("sumbrim-rates-test-", ".json");
+    @Test public void currentSnapshotLoadsWithoutAProviderRequestAfterReload() throws Exception {
+        Path base = Files.createTempDirectory("sumbrim-rates-test-");
+        Path work = Files.createDirectory(base.resolve("work"));
+        Path cache = work.resolve("sumbrim-exchange-rates.json");
         String property = System.getProperty("sumbrim.exchangeRate.cache");
+        String catalina = System.getProperty("catalina.base");
         java.lang.reflect.Field loaded = ExchangeRate.class.getDeclaredField("cacheLoaded");
         java.lang.reflect.Field attempt = ExchangeRate.class.getDeclaredField("lastAttemptAt");
         java.lang.reflect.Field rates = ExchangeRate.class.getDeclaredField("rates");
@@ -45,7 +48,8 @@ public class DailyExchangeRateTest {
                     .put("lastAttemptAt", now).put("attempts",new JSONObject().put("ecb",budget).put("exchangerate-api",budget))
                     .put("conversion_rates", fixture()).put("updatedAt", updated).toString();
             Files.writeString(cache, persisted);
-            System.setProperty("sumbrim.exchangeRate.cache", cache.toString());
+            System.setProperty("sumbrim.exchangeRate.cache", "");
+            System.setProperty("catalina.base", base.toString());
             System.setProperty("sumbrim.exchangeRate.provider", "ecb");
             ((java.util.Map<?,?>)budgets.get(null)).clear();
             loaded.set(null, false); attempt.set(null, 0L);
@@ -61,7 +65,10 @@ public class DailyExchangeRateTest {
             ((java.util.Map<Object,Object>)budgets.get(null)).clear(); ((java.util.Map<Object,Object>)budgets.get(null)).putAll(originalBudgets);
             if(provider==null)System.clearProperty("sumbrim.exchangeRate.provider");else System.setProperty("sumbrim.exchangeRate.provider",provider);
             if (property == null) System.clearProperty("sumbrim.exchangeRate.cache"); else System.setProperty("sumbrim.exchangeRate.cache", property);
+            if (catalina == null) System.clearProperty("catalina.base"); else System.setProperty("catalina.base", catalina);
             Files.deleteIfExists(cache);
+            Files.delete(work);
+            Files.delete(base);
         }
     }
 }
