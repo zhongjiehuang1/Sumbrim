@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One audited, bounded stop of the known Nginx unit; never replay on failure."""
 import json,os,pathlib,re,subprocess,sys,time
-UNIT='codex-lab-nginx.service';CGROUP=pathlib.Path('/sys/fs/cgroup/system.slice')/UNIT
+UNIT='nginx.service';CGROUP=pathlib.Path('/sys/fs/cgroup/system.slice')/UNIT
 PROPS='LoadState,ActiveState,SubState,MainPID,ControlPID,ControlGroup,Job,InvocationID,UnitFileState,Restart'
 def require(ok):
  if not ok:raise RuntimeError('bounded nginx stop guard refused')

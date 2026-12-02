@@ -1,6 +1,6 @@
 # Single database backup and isolated recovery
 
-**Server 1 package change:** Its MySQL server and bundled client packages were removed on 14 November 2026; the `codex-lab-mysql.service` mask remains. The active database, SQL backup and isolated restore binaries are on Server 2. The former Server 1 CLI is no longer available.
+**Server 1 package change:** Its MySQL server and bundled client packages were removed on 14 November 2026; the `mysql.service` mask remains. The active database, SQL backup and isolated restore binaries are on Server 2. The former Server 1 CLI is no longer available.
 
 ## Current MySQL catalogs
 
@@ -38,7 +38,7 @@ The custody file must be an owner-owned regular file with mode 0600 and one link
 ## Before a backup
 
 1. Review the current topology, service names, MySQL identity, SSH configuration, application versions and space. Make an exclusive maintenance window. Keep users informed and stop both application entry services and Tomcats using the current operations guide. Ensure no application or administrative writer remains.
-2. Confirm server 1's `codex-lab-mysql.service` is masked and stopped; confirm server 2's production MySQL is running and the correct server UUID and port are in use. Keep the 4 GB server disk reserve and verify free local Mac space for both temporary plaintext and ciphertext. The script refuses many incompatible states but cannot detect every possible external writer or concurrent file change.
+2. Confirm server 1's `mysql.service` is masked and stopped; confirm server 2's production MySQL is running and the correct server UUID and port are in use. Keep the 4 GB server disk reserve and verify free local Mac space for both temporary plaintext and ciphertext. The script refuses many incompatible states but cannot detect every possible external writer or concurrent file change.
 3. Keep `single_database_backup.py`, `remote_backup.py`, `capture_config.py`, `archive_verify.py` and `recovery_envelope.cjs` together. Review their pinned hashes, core schema names, owner-private staging directory, OneDrive location and both SSH settings. The tool does not call the retired maintenance runner or controller. Arrange existing SSH key or agent access to Server 1; when an already-authenticated SSH control socket is needed, pass `--server1-control-socket <ABSOLUTE-SOCKET-PATH>`. The default Node executable can be overridden with `--node-binary <ABSOLUTE-PATH>` when the current verified runtime is elsewhere. Never put passwords in commands or source files.
 4. From this tool's directory, inspect the no-effect plan:
 
@@ -69,7 +69,7 @@ This check uses `single_database_restore.py` and the eight exact package members
    python3 -B single_database_restore.py
    ```
 
-   Verify `restore-package.json` SHA-256 against the reviewed release and inspect its eight member hashes. The reviewed package SHA-256 for this candidate is `65b6c161e5f18b5dc822cd552dc8cc2f5fb8a287dbbf9dd49415a5d0b7bceaa4`; check the actual file again before use. The Node executable path is currently specific to this Mac. If it has moved, review an update and re-pin the package rather than bypassing validation. Do not expose the two recovery keys.
+   Verify `restore-package.json` SHA-256 against the reviewed release and inspect its eight member hashes. The reviewed package SHA-256 for this candidate is `4653b252153a2ff605257cba02af43abbe49d97415e607a53df4cbe1aea03586`; check the actual file again before use. The Node executable path is currently specific to this Mac. If it has moved, review an update and re-pin the package rather than bypassing validation. Do not expose the two recovery keys.
 5. Generate one new UUID with `uuidgen`. Use the exact absolute backup directory and manifest hash; substitute the independently reviewed values and optional existing Server 1 control socket as appropriate:
 
    ```sh

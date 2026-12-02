@@ -2,8 +2,8 @@
 """Small, restricted remote half of the single-database maintenance procedure."""
 import datetime,json,os,pathlib,re,stat,subprocess,sys,time,urllib.request
 P=pathlib.Path
-S1MYSQL='codex-lab-mysql.service'; MYSQL=S1MYSQL; MON='codex-single-database-monitor.service'
-TC='codex-lab-tomcat.service'; CHECK='codex-lab-entry-checker.service'; ENTRY='codex-lab-nginx.service'
+S1MYSQL='mysql.service'; MYSQL=S1MYSQL; MON='mysql-health-monitor.service'
+TC='tomcat.service'; CHECK='application-admission.service'; ENTRY='nginx.service'
 UUID='5b042440-ddee-11f1-8a71-06ffe4b75559'
 def require(x):
  if not x:raise RuntimeError('maintenance guard refused')
@@ -27,7 +27,7 @@ def mysql_identity(wait=0):
   remaining=deadline-time.monotonic() if wait else 15
   require(remaining>0)
   try:
-   p=subprocess.run(['/usr/bin/mysql','--defaults-extra-file=/var/lib/codex-validation/private/client.cnf','--no-login-paths','--batch','--raw','--skip-column-names'],input=b'SELECT @@server_uuid,@@port;',stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=min(15,remaining))
+   p=subprocess.run(['/usr/bin/mysql','--defaults-extra-file=/var/lib/application-cluster/private/client.cnf','--no-login-paths','--batch','--raw','--skip-column-names'],input=b'SELECT @@server_uuid,@@port;',stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=min(15,remaining))
   except subprocess.TimeoutExpired:
    # An ambiguous stalled query is not an established connection refusal.
    raise RuntimeError('database identity unavailable')
@@ -48,8 +48,8 @@ def private_read(path):
 class NoRedirect(urllib.request.HTTPRedirectHandler):
  def redirect_request(self,*args,**kwargs):return None
 def monitor_ready():
- config=json.loads(private_read('/var/lib/codex-validation/single-database/monitor.json'));require(config.get('listenPort')==942 and config.get('mysqlUuid')==UUID)
- token_path=P(config['tokenFile']);require(token_path==P('/var/lib/codex-validation/single-database/monitor.token'));token=private_read(token_path).strip();require(len(token)>=32)
+ config=json.loads(private_read('/var/lib/application-cluster/single-database/monitor.json'));require(config.get('listenPort')==942 and config.get('mysqlUuid')==UUID)
+ token_path=P(config['tokenFile']);require(token_path==P('/var/lib/application-cluster/single-database/monitor.token'));token=private_read(token_path).strip();require(len(token)>=32)
  opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect());request=urllib.request.Request('http://127.0.0.1:942/health',headers={'Authorization':'Bearer '+token});end=time.monotonic()+90
  while True:
   try:
@@ -61,7 +61,7 @@ def monitor_ready():
 def healthy(node,wait):
  opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
  end=time.monotonic()+wait
- applications=set(json.loads(P('/var/lib/codex-validation/entry-formal.json').read_text())['applications'])
+ applications=set(json.loads(P('/var/lib/application-cluster/entry-formal.json').read_text())['applications'])
  require(applications == {'sumbrim','murmwick','ucost','portfolio'})
  while True:
   try:
@@ -125,7 +125,7 @@ def remove_unheld_logs(root,pattern,minimum_age=60,proc=P('/proc')):
  finally:os.close(fd)
  return removed
 def logs():
- return remove_unheld_logs('/var/lib/codex-validation/tomcat-atomic/logs',r'(?:catalina|localhost)\.\d{4}-\d{2}-\d{2}\.log')
+ return remove_unheld_logs('/var/lib/tomcat/logs',r'(?:catalina|localhost)\.\d{4}-\d{2}-\d{2}\.log')
 def system_logs():
  return remove_unheld_logs('/var/log',r'(?:dmesg|(?:alternatives|apport|bootstrap|cloud-init|cloud-init-output|dpkg|ecs_network_optimization|fontconfig|kern|syslog|ubuntu-advantage|ubuntu-advantage-timer)\.log(?:\.\d+(?:\.gz)?)?)')
 def main():
@@ -134,7 +134,7 @@ def main():
  monitoring=monitoring_argument(node,sys.argv[3]) if phase in ('stop-monitoring','start-monitoring','verify-monitoring') and len(sys.argv)==4 else None
  require((monitoring is not None) if phase in ('stop-monitoring','start-monitoring','verify-monitoring') else len(sys.argv)==3)
  if phase=='preflight':
-  require(all(active(x) for x in (TC,CHECK,ENTRY,'codex-lab-tunnel.service','codex-lab-reserve.service','codex-lab-reserve-policy.service')))
+  require(all(active(x) for x in (TC,CHECK,ENTRY,'inter-node-tunnel.service','disk-reserve-monitor.service','disk-reserve-policy.service')))
   if node==1:require(masked(S1MYSQL) and stopped(S1MYSQL))
   else:require(active(MYSQL) and active(MON));mysql_identity()
   healthy(node,5);observed_monitoring=active_monitoring(node)
@@ -144,7 +144,7 @@ def main():
   require(all(stopped(x) for x in (TC,CHECK,ENTRY)));services(monitoring,'stop')
  elif phase=='stop-db':
   require(node==2 and all(stopped(x) for x in (TC,CHECK,ENTRY)))
-  p=subprocess.run(['/usr/bin/mysql','--defaults-extra-file=/var/lib/codex-validation/private/client.cnf','--no-login-paths','--batch','--raw','--skip-column-names'],input=b'XA RECOVER;',stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=15);require(p.returncode==0 and not p.stdout.strip())
+  p=subprocess.run(['/usr/bin/mysql','--defaults-extra-file=/var/lib/application-cluster/private/client.cnf','--no-login-paths','--batch','--raw','--skip-column-names'],input=b'XA RECOVER;',stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=15);require(p.returncode==0 and not p.stdout.strip())
   services((MON,MYSQL),'stop')
  elif phase=='clean':
   require(all(stopped(x) for x in (TC,CHECK,ENTRY)));require((node==1 and masked(S1MYSQL) and stopped(S1MYSQL)) or (node==2 and stopped(MYSQL) and stopped(MON)))

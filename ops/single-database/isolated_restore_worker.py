@@ -24,7 +24,7 @@ def wait_attestation(path,deadline):
  while not path.exists():resources();need(time.monotonic()<deadline,'UNIT_ATTESTATION_TIMEOUT');time.sleep(2)
 def validate_attestation(value,run,unit,request_sha,pid,start_ticks,invocation):
  need(value['runId']==run and value['unit']==unit and value['requestSha256']==request_sha and value['MainPID']==str(pid)and value['startTicks']==start_ticks and value['InvocationID']==invocation and value['ControlGroup']=='/system.slice/'+unit,'ATTESTATION_IDENTITY_MISMATCH')
- need(value.get('PrivateMounts')=='yes'and value.get('ProtectSystem')=='strict'and '/var/lib/codex-validation'in value.get('InaccessiblePaths','')and '/var/lib/private/codex-restore-'+run+':/var/lib/mysql'in value.get('BindPaths',''),'UNIT_SANDBOX_PROPERTIES_CHANGED')
+ need(value.get('PrivateMounts')=='yes'and value.get('ProtectSystem')=='strict'and '/var/lib/application-cluster'in value.get('InaccessiblePaths','')and '/var/lib/private/mysql-restore-'+run+':/var/lib/mysql'in value.get('BindPaths',''),'UNIT_SANDBOX_PROPERTIES_CHANGED')
  return value
 def resources(force=False):
  global next_resource_check
@@ -69,17 +69,18 @@ def alias_identity(owned,alias,host,self_namespace,host_namespace):
  need((alias.st_dev,alias.st_ino)!=(host['dev'],host['ino']),'HOST_DEFAULT_DIRECTORY_EXPOSED')
  need(self_namespace!=host_namespace,'HOST_MOUNT_NAMESPACE_NOT_ISOLATED')
  return {'ownedDevice':owned.st_dev,'ownedInode':owned.st_ino,'aliasDevice':alias.st_dev,'aliasInode':alias.st_ino,'selfMountNamespace':self_namespace,'hostMountNamespace':host_namespace,'sameOwnedBacking':True,'hostDefaultDirectoryHidden':True,'ownedUid':owned.st_uid,'aliasUid':alias.st_uid}
-request=json.loads((D/'request.json').read_bytes());runid=str(uuid.UUID(request['runId']));need(runid==request['runId']and request['unit']=='codex-restore-'+runid+'.service','CANONICAL_UUID');need(os.getuid()!=0,'ROOT_WORKER_REFUSED')
-need(os.environ.get('INVOCATION_ID')and os.environ.get('STATE_DIRECTORY'),'SANDBOX_REQUIRED');need(pathlib.Path('/proc/self/cgroup').read_text().strip()=='0::/system.slice/'+request['unit'],'EXACT_OWNED_CGROUP');root=pathlib.Path(os.environ['STATE_DIRECTORY']).resolve(strict=True);need(root.name=='codex-restore-'+runid and root.parent in (pathlib.Path('/var/lib'),pathlib.Path('/var/lib/private')),'OWNED_STATE_ROOT');need(not list(root.iterdir()),'STATE_ROOT_NOT_EMPTY')
+request=json.loads((D/'request.json').read_bytes());runid=str(uuid.UUID(request['runId']));need(runid==request['runId']and request['unit']=='mysql-restore-'+runid+'.service','CANONICAL_UUID');need(os.getuid()!=0,'ROOT_WORKER_REFUSED')
+need(os.environ.get('INVOCATION_ID')and os.environ.get('STATE_DIRECTORY'),'SANDBOX_REQUIRED');need(pathlib.Path('/proc/self/cgroup').read_text().strip()=='0::/system.slice/'+request['unit'],'EXACT_OWNED_CGROUP');root=pathlib.Path(os.environ['STATE_DIRECTORY']).resolve(strict=True);need(root.name=='mysql-restore-'+runid and root.parent in (pathlib.Path('/var/lib'),pathlib.Path('/var/lib/private')),'OWNED_STATE_ROOT');need(not list(root.iterdir()),'STATE_ROOT_NOT_EMPTY')
 alias=pathlib.Path('/var/lib/mysql');binding={};unit_properties={};production_denied=False
 need(sha('/usr/sbin/mysqld')==request['mysqldSha256']and sha('/usr/bin/mysqldump')==request['mysqldumpSha256'],'BINARY_BINDING');need(re.search(r'(?<![0-9])26\.10\.0(?![0-9])',subprocess.check_output(['/usr/sbin/mysqld','--no-defaults','--version'],stderr=subprocess.DEVNULL).decode()) is not None,'MYSQL_VERSION')
 children=[];server=None;serverproof=None;defaults=root/'client.cnf';sock=alias/'mysql.sock';receipt={'format':'isolated-single-db-restore-v1','runId':runid,'sourceServer':request['sourceServer'],'maintenanceRunId':request['maintenanceRunId'],'invocationId':os.environ['INVOCATION_ID'],'unit':request['unit'],'workerPid':os.getpid(),'workerCgroup':pathlib.Path('/proc/self/cgroup').read_text().strip(),'status':'FAILED','mountAliasBinding':binding,'unitSandboxProperties':unit_properties,'productionDatadirDeniedInsideUnit':production_denied,'productionActions':False,'keysReceived':False,'backupBinding':{k:request[k]for k in ('sourceManifestSha256','sourceCipherSha256','compressedSha256','expandedSha256','expectedFingerprint')}};stage='receive'
 try:
  stage='namespace-bind-preflight'
  alias=pathlib.Path('/var/lib/mysql');need(alias.is_dir()and not alias.is_symlink(),'ALIAS_DIRECTORY_REQUIRED');binding=alias_identity(root.stat(),alias.stat(),request['hostDefaultMysqlIdentity'],os.readlink('/proc/self/ns/mnt'),request['hostMountNamespace']);need(any(line.split()[4]=='/var/lib/mysql'for line in pathlib.Path('/proc/self/mountinfo').read_text().splitlines()),'ALIAS_MOUNT_ENTRY_REQUIRED')
- try:pathlib.Path('/var/lib/codex-validation/data').stat()
- except (PermissionError,FileNotFoundError):production_denied=True
- else:raise Stop('PRODUCTION_DATADIR_VISIBLE')
+ production=request['productionDataIdentity'];host=request['hostDefaultMysqlIdentity']
+ need((production['dev'],production['ino'])==(host['dev'],host['ino']),'UNEXPECTED_PRODUCTION_DIRECTORY')
+ need(binding['hostDefaultDirectoryHidden'] and binding['sameOwnedBacking'] and not (alias/'auto.cnf').exists(),'PRODUCTION_DATADIR_VISIBLE')
+ production_denied=True
  save(root/'preflight-ready.json',{'runId':runid,'unit':request['unit'],'workerPid':os.getpid(),'invocationId':os.environ['INVOCATION_ID'],'workerCgroup':pathlib.Path('/proc/self/cgroup').read_text().strip()})
  parent_stat=D.lstat();need(not D.is_symlink()and parent_stat.st_uid==0 and not stat.S_IMODE(parent_stat.st_mode)&0o022,'ROOT_ATTESTATION_PARENT_REQUIRED');attestation=D/'attestation.json';deadline=time.monotonic()+45
  wait_attestation(attestation,deadline)

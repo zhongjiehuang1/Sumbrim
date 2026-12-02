@@ -107,6 +107,18 @@ class EntryTest(unittest.TestCase):
     def local_audit(value):
         entry._private_audit_file(Path(value['runtimeDirectory'])/'private'/entry.AUDIT_FILENAME,os.geteuid())
 
+    def test_static_location_patterns_bound_nginx_tokens_and_preserve_literal_paths(self):
+        import re
+        paths = [f"/projects/rimwisp/evidence/scene-{n}/prediction.0.png" for n in range(310)]
+        groups = list(entry.static_path_patterns(paths))
+        self.assertGreater(len(groups), 1)
+        self.assertTrue(all(len(group) <= 3000 for group in groups))
+        patterns = [re.compile(group) for group in groups]
+        for path in paths:
+            self.assertEqual(sum(bool(pattern.fullmatch(path)) for pattern in patterns), 1)
+        for path in (paths[0] + ".old", paths[0].replace(".0", "x0"), "/projects/private/"):
+            self.assertFalse(any(pattern.fullmatch(path) for pattern in patterns))
+
     def test_durability_log_format_contains_only_fixed_safe_fields_and_configured_host(self):
         import re
         value=config();text=entry.render(value,{a:[1,2] for a in entry.APPS})
@@ -955,7 +967,7 @@ class EntryTest(unittest.TestCase):
 
     def nginx_proc_fixture(self,base):
         base=base.resolve();proc=base/'proc';(proc/'self').mkdir(parents=True);(proc/'self/status').write_text('synthetic proc view');binary=base/'nginx';binary.write_bytes(b'synthetic trusted launch binary');binary.chmod(0o755);unitfile=base/'nginx.service';unitfile.write_text('synthetic reviewed unit');unitfile.chmod(0o644)
-        value=config();value['runtimeDirectory']=str(base);value['nginxBinary']=str(binary);conf=str(base/'private/nginx.conf');unit='codex-lab-nginx.service';group='/system.slice/'+unit;cgroups=base/'cgroups';(cgroups/group.lstrip('/')).mkdir(parents=True);(cgroups/group.lstrip('/')/'cgroup.procs').write_text('124\n')
+        value=config();value['runtimeDirectory']=str(base);value['nginxBinary']=str(binary);conf=str(base/'private/nginx.conf');unit='nginx.service';group='/system.slice/'+unit;cgroups=base/'cgroups';(cgroups/group.lstrip('/')).mkdir(parents=True);(cgroups/group.lstrip('/')/'cgroup.procs').write_text('124\n')
         state={'Id':unit,'LoadState':'loaded','ActiveState':'inactive','SubState':'dead','MainPID':'0','ControlPID':'0','InvocationID':'a'*32,'ControlGroup':group,'User':'root','Group':'','Type':'simple','FragmentPath':str(unitfile),'DropInPaths':'','ExecStart':'{ path='+str(binary)+' ; argv[]='+str(binary)+' -c '+conf+' -g daemon off; ; ignore_errors=no ; start_time=[synthetic] ; stop_time=[n/a] ; pid=124 ; code=(null) ; status=0/0 }'}
         def process(pid,exe,title,uid=None):
             row=proc/str(pid);row.mkdir();(row/'comm').write_text(Path(exe).name+'\n');(row/'exe').symlink_to(exe);(row/'cmdline').write_bytes(title.encode()+b'\0');(row/'stat').write_text(str(pid)+' (nginx) S '+'0 '*18+'42');(row/'status').write_text('Uid:\t'+('\t'.join([str(os.geteuid() if uid is None else uid)]*4))+'\n');(row/'cgroup').write_text('0::'+group+'\n');return row

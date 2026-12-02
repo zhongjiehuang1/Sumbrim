@@ -20,8 +20,8 @@ def masked_unit(v,empty):
  return {'inactive':True,'emptyCgroup':True,'loadState':v['LoadState'],'unitFileState':v['UnitFileState']}
 def main():
  need(os.geteuid()==0 and len(sys.argv)==2 and sys.argv[1] in ('1','2'));node=int(sys.argv[1]);units={}
- for n in ('codex-lab-tomcat.service','codex-lab-nginx.service','codex-lab-entry-checker.service','codex-lab-mysql.service'):units[n]=unit(n)
- if node==1:need(units['codex-lab-mysql.service']['unitFileState']=='masked')
+ for n in ('tomcat.service','nginx.service','application-admission.service','mysql.service'):units[n]=unit(n)
+ if node==1:need(units['mysql.service']['unitFileState']=='masked')
  data={'nodeId':node,'observedAtUnix':time.time(),'units':units}
  if node==2:
   # A stopped unit alone is not sufficient if another production mysqld is running.
@@ -30,8 +30,8 @@ def main():
     try:exe=os.readlink(proc/'exe')
     except (OSError,PermissionError):continue
     need(not exe.endswith('/mysqld') and '/mysqld (deleted)' not in exe)
-  config=P('/var/lib/codex-validation/single-database/monitor.json');need(config.is_file() and not config.is_symlink() and config.stat().st_uid==0)
-  datadir=P(json.loads(config.read_text())['dataPath']);need(datadir==P('/var/lib/codex-validation/data') and datadir.is_dir() and not datadir.is_symlink() and datadir.resolve()==datadir);a=datadir/'auto.cnf';need(a.is_file() and not a.is_symlink() and a.stat().st_uid in (0,datadir.stat().st_uid))
+  config=P('/var/lib/application-cluster/single-database/monitor.json');need(config.is_file() and not config.is_symlink() and config.stat().st_uid==0)
+  datadir=P(json.loads(config.read_text())['dataPath']);need(datadir==P('/var/lib/mysql') and datadir.is_dir() and not datadir.is_symlink() and datadir.resolve()==datadir);a=datadir/'auto.cnf';need(a.is_file() and not a.is_symlink() and a.stat().st_uid in (0,datadir.stat().st_uid))
   m=re.search(r'(?m)^server-uuid\s*=\s*([0-9a-f-]{36})\s*$',a.read_text());need(m and m.group(1)=='5b042440-ddee-11f1-8a71-06ffe4b75559')
   default=P('/var/lib/mysql');need(default.is_dir() and not default.is_symlink());st=default.stat();space=os.statvfs('/');mem={k:int(v.split()[0])*1024 for k,v in (x.split(':',1) for x in P('/proc/meminfo').read_text().splitlines())};v=subprocess.run(['/usr/sbin/mysqld','--no-defaults','--version'],capture_output=True,text=True,check=True,timeout=10).stdout;need(re.search(r'(?<![0-9])26\.10\.0(?![0-9])',v) is not None)
   data.update(productionUuid=m.group(1),productionDataIdentity={'dev':datadir.stat().st_dev,'ino':datadir.stat().st_ino},hostDefaultMysqlIdentity={'dev':st.st_dev,'ino':st.st_ino,'isDirectory':True,'isSymlink':False},hostMountNamespace=os.readlink('/proc/self/ns/mnt'),physicalFreeBytes=space.f_bfree*space.f_frsize,memAvailableBytes=mem['MemAvailable'],swapFreeBytes=mem['SwapFree'],mysqldVersion=v,binaries={'/usr/sbin/mysqld':{'sha256':digest('/usr/sbin/mysqld')},'/usr/bin/mysqldump':{'sha256':digest('/usr/bin/mysqldump')}})

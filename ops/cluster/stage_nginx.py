@@ -39,7 +39,7 @@ def app_config(name, context, node, token, primary_http_origin=None, coordinator
     if coordinator_port not in range(1024,65536): raise ValueError('Invalid private coordinator port')
     host=name+'.zhongjiehuang.com';port=8080 if node==coordinator_node else 18081
     if node!=coordinator_node: port=coordinator_port
-    certificates='/etc/letsencrypt/live/'+host if node==1 else '/etc/nginx/tls/four-project/'+host
+    certificates='/etc/letsencrypt/live/'+host if node==1 else '/etc/nginx/tls/application-entry/'+host
     proxy=common_proxy(context,logical_shard,token)
     if name=='murmwick': proxy=proxy.replace('proxy_read_timeout 60s;','proxy_read_timeout 360s;')
     realtime_proxy=proxy.replace('proxy_read_timeout 360s;','proxy_read_timeout 1800s;')

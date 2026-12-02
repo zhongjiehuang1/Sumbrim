@@ -34,14 +34,14 @@ class CaptureTests(unittest.TestCase):
   with self.assertRaises(ValueError):archive_verify.verify(self.make(omit_repo=True),2)
 class UnitCaptureTests(unittest.TestCase):
  def test_runtime_mask_captures_persistent_unit_and_dropins(self):
-  unit='codex-lab-tomcat.service'
+  unit='tomcat.service'
   persistent='/usr/local/lib/systemd/system/'+unit
   result=mock.Mock(stdout='LoadState=masked\nFragmentPath=/run/systemd/system/'+unit+'\nDropInPaths=/etc/systemd/system/'+unit+'.d/a.conf\n')
   with mock.patch.object(capture_config.subprocess,'run',return_value=result), mock.patch.object(pathlib.Path,'exists',lambda p:str(p)==persistent), mock.patch.object(pathlib.Path,'is_symlink',return_value=False), mock.patch.object(capture_config,'add') as add:
    capture_config.addunit(unit)
   self.assertEqual([str(c.args[0]) for c in add.call_args_list],[persistent,'/etc/systemd/system/'+unit+'.d/a.conf'])
  def test_runtime_mask_without_persistent_unit_refuses(self):
-  unit='codex-lab-tomcat.service'
+  unit='tomcat.service'
   result=mock.Mock(stdout='LoadState=masked\nFragmentPath=/run/systemd/system/'+unit+'\nDropInPaths=\n')
   with mock.patch.object(capture_config.subprocess,'run',return_value=result), mock.patch.object(pathlib.Path,'exists',return_value=False), mock.patch.object(pathlib.Path,'is_symlink',return_value=False), self.assertRaises(capture_config.Refusal):
    capture_config.addunit(unit)

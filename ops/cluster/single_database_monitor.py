@@ -71,7 +71,7 @@ def observe(c):
   value=json.loads(raw)
   if value.get('guaranteed') is True and value.get('floorBytes')==FLOOR and value.get('boundaryPolicy')=='ext4-root-plus-kernel-v1' and isinstance(value.get('volumes'),list) and value['volumes']:
    volumes=value['volumes']
-   reserve_config=json.loads(Path('/var/lib/codex-validation/system-safety/reserve.json').read_text())
+   reserve_config=json.loads(Path('/var/lib/application-cluster/system-safety/reserve.json').read_text())
    configured=reserve_config['volumes'];data_device=os.stat(c['dataPath']).st_dev
    bound=(len(configured)==len(volumes) and {v['id']for v in configured}=={v['id']for v in volumes}
           and any(os.stat(v['path']).st_dev==data_device for v in configured))

@@ -2,10 +2,10 @@
 import argparse,base64,datetime,gzip,hashlib,json,os,pathlib,shlex,stat,subprocess,sys,tarfile,threading,uuid
 P=pathlib.Path;HERE=P(__file__).resolve().parent
 REMOTE=HERE/'remote_backup.py';ENV=HERE/'recovery_envelope.cjs';CAPTURE=HERE/'capture_config.py';VERIFY=HERE/'archive_verify.py';SCHEMA=HERE/'schema_fingerprint.py'
-REMOTE_SHA='994fb734599412e825c858934c34eec8d0dbeccc78cb375bd87fc1ec70717644'
+REMOTE_SHA='ffa54a987cae2fdb78764035c16db08d55cf8c115c6a2f9a1711d2d7a45c0240'
 SCHEMA_SHA='5791644716552b00ea582186e4b0fb6107fc31e93634c4a2251954748b2e5c21'
-CAPTURE_SHA='d3cba04065e538a9102304aada17e59406904849bad1ab1507e6bcafb737bd1e'
-VERIFY_SHA='8bbce637013e5e6d96f6687b092ea96b463bec1becc6da4be87f483b249c4729'
+CAPTURE_SHA='42fd99d07290c74d7592128f7144428ca02fdb2671baa8c4c0b6e7a10588f729'
+VERIFY_SHA='2a12d722455c9ee347283e81bb700afe3711542e62ec80f413ac92d68a034dfd'
 ENV_SHA='5e22f75a7dab7b366ad34a8bab9e52ea19e27da49c9f05952b0e1aae0c315f7d'
 NODE=P('/Users/zhongjiehuang/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node')
 PRIVATE=P.home()/'Library/Application Support/ServerRecovery/Private/Work/Single_Database_Backup'
@@ -57,11 +57,11 @@ def capture_config(node,stream):
    need(child.wait(timeout=1800)==0)
   finally:timer.cancel()
 def s1_proof():
- script='''import subprocess,json\nout={}\nfor n in ("codex-lab-tomcat.service","codex-lab-nginx.service","codex-lab-entry-checker.service","codex-lab-mysql.service"):\n r=subprocess.run(["systemctl","show",n,"--property=ActiveState,MainPID,ControlPID,UnitFileState,ControlGroup"],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,check=True);v=dict(x.split("=",1) for x in r.stdout.splitlines() if "=" in x);g=v.get("ControlGroup","");v["CgroupEmpty"]=not g or all(not q.read_text().strip() for q in __import__("pathlib").Path("/sys/fs/cgroup"+g).rglob("cgroup.procs"));out[n]=v\nprint(json.dumps(out))'''
+ script='''import subprocess,json\nout={}\nfor n in ("tomcat.service","nginx.service","application-admission.service","mysql.service"):\n r=subprocess.run(["systemctl","show",n,"--property=ActiveState,MainPID,ControlPID,UnitFileState,ControlGroup"],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,check=True);v=dict(x.split("=",1) for x in r.stdout.splitlines() if "=" in x);g=v.get("ControlGroup","");v["CgroupEmpty"]=not g or all(not q.read_text().strip() for q in __import__("pathlib").Path("/sys/fs/cgroup"+g).rglob("cgroup.procs"));out[n]=v\nprint(json.dumps(out))'''
  p=subprocess.run(S1+['python3 -B -'],input=script.encode(),stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True,timeout=30);x=json.loads(p.stdout)
  for n,v in x.items():
   need(v.get('ActiveState') in ('inactive','failed') and v.get('MainPID')=='0' and v.get('ControlPID')=='0' and v.get('CgroupEmpty') is True)
-  if n=='codex-lab-mysql.service':need(v.get('UnitFileState')=='masked')
+  if n=='mysql.service':need(v.get('UnitFileState')=='masked')
  return x
 def seal(source,target):
  privatefile(source);need(not target.exists());out=[]
@@ -103,7 +103,7 @@ try:
    if knowledge in populated:
     with tarfile.open(archive,'r:gz') as contents:
      entries=set(contents.getnames())
-     required={f'var/lib/codex-validation/app-config/{knowledge}.properties'}
+     required={f'var/lib/application-cluster/app-config/{knowledge}.properties'}
      standalone={f'etc/{knowledge}/entry.conf', f'etc/letsencrypt/renewal/{knowledge}.zhongjiehuang.com.conf'}
      branded={'etc/node3-public-relay/vellrill-entry.conf','etc/portfolio-apex/product-https.conf',
               'etc/letsencrypt/renewal/product-domains.conf'}

@@ -33,7 +33,7 @@ class RestoreLocal(unittest.TestCase):
    for node in ast.walk(tree):
     if isinstance(node,ast.List):
      text=[n.value for n in node.elts if isinstance(n,ast.Constant) and isinstance(n.value,str)]
-     if '/usr/bin/mysqldump' in text and marker in text:return [x for x in text if x.startswith('--') and x!='--defaults-file=/var/lib/codex-validation/private/client.cnf']
+     if '/usr/bin/mysqldump' in text and marker in text:return [x for x in text if x.startswith('--') and x!='--defaults-file=/var/lib/application-cluster/private/client.cnf']
    self.fail('canonical mysqldump options not found')
   for marker in ('--order-by-primary','--no-data'):
    self.assertEqual(options(D/'remote_backup.py',marker),options(D/'isolated_data_digest.py',marker))

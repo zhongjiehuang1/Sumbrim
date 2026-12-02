@@ -34,7 +34,7 @@ SSH_ARGS=['/usr/bin/ssh','-F','/dev/null','-N','-T','-o','BatchMode=yes','-o','I
           '-o','UserKnownHostsFile='+str(KNOWN),'-o','GlobalKnownHostsFile=/dev/null',
           '-o','ConnectTimeout=20','-o','ServerAliveInterval=30','-o','ServerAliveCountMax=3',
           '-o','KexAlgorithms=curve25519-sha256','-i',str(KEY),
-          '-L','127.0.0.1:942:127.0.0.1:1942','codex-peer@'+HOST]
+          '-L','127.0.0.1:942:127.0.0.1:1942','ssh-tunnel@'+HOST]
 
 def root_file(path,private=False):
     info=path.lstat()

@@ -57,7 +57,7 @@ def apply():
     with os.fdopen(descriptor, 'rb') as stream:
         raw = stream.read(LIMIT + 1)
     data = validated_payload(raw)
-    with tempfile.TemporaryDirectory(prefix='four-project-cert-') as temporary:
+    with tempfile.TemporaryDirectory(prefix='certificate-sync-') as temporary:
         temporary = Path(temporary)
         for domain, entry in data.items():
             directory = temporary / domain
@@ -75,7 +75,7 @@ def apply():
             if public_cert != public_key:
                 raise ValueError('Certificate key does not match')
             output('openssl', 'verify', '-untrusted', str(cert), str(cert))
-        target_root = Path('/etc/nginx/tls/four-project')
+        target_root = Path('/etc/nginx/tls/application-entry')
         changed = False
         for domain in DOMAINS:
             target = target_root / domain

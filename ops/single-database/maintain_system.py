@@ -44,7 +44,7 @@ def bounded_nginx_stop(node,code,socket=None):
  started=time.monotonic();p=subprocess.run(args+[remote],input=code,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=45)
  try:v=json.loads(p.stdout)
  except (ValueError,UnicodeError):v={}
- if p.returncode or v.get('status')!='PASS' or v.get('unit')!='codex-lab-nginx.service':raise RuntimeError('bounded nginx stop failed or unknown')
+ if p.returncode or v.get('status')!='PASS' or v.get('unit')!='nginx.service':raise RuntimeError('bounded nginx stop failed or unknown')
  return {'node':node,'phase':'bounded-nginx-stop','status':'PASS','durationMs':round((time.monotonic()-started)*1000),'signalSent':bool(v.get('signalSent'))}
 def main():
  a=argparse.ArgumentParser(description=__doc__);a.add_argument('--execute',action='store_true');a.add_argument('--server1-control-socket');a.add_argument('--expected-worker-sha256');a.add_argument('--expected-fast-stop-sha256');args=a.parse_args()

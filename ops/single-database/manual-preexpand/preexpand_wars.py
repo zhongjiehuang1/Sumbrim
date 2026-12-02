@@ -2,7 +2,7 @@
 import argparse,grp,hashlib,json,os,pathlib,re,stat,subprocess,sys,uuid,xml.etree.ElementTree as ET,zipfile
 P=pathlib.Path
 WAR_SET = {'ROOT.war','sumbrim.war','murmwick.war','ucost.war','vellrill.war'}
-BASE=P('/var/lib/codex-validation/tomcat-atomic');WEB=BASE/'webapps';SERVER=BASE/'conf/server.xml';BACK=P('/var/lib/codex-validation/preexpanded-war-preimages')
+BASE=P('/var/lib/tomcat');WEB=BASE/'webapps';SERVER=BASE/'conf/server.xml';BACK=P('/var/lib/application-cluster/preexpanded-war-preimages')
 MAX_ENTRY=256*1024*1024;MAX_TOTAL=2*1024*1024*1024;MAX_ENTRIES=20000
 class Refusal(Exception):pass
 def need(ok):
@@ -27,7 +27,7 @@ def regular(p,uid=0):
 def safedir(p,uid=0):
  s=p.lstat();need(stat.S_ISDIR(s.st_mode) and not p.is_symlink() and s.st_uid==uid and not (stat.S_IMODE(s.st_mode)&0o022));return s
 def stopped():
- r=subprocess.run(['systemctl','show','codex-lab-tomcat.service','--property=ActiveState,MainPID,ControlPID,ControlGroup'],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,check=True,timeout=10);v=dict(s.split('=',1) for s in r.stdout.splitlines() if '=' in s);need(v.get('ActiveState') in ('inactive','failed') and v.get('MainPID')=='0' and v.get('ControlPID')=='0')
+ r=subprocess.run(['systemctl','show','tomcat.service','--property=ActiveState,MainPID,ControlPID,ControlGroup'],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,check=True,timeout=10);v=dict(s.split('=',1) for s in r.stdout.splitlines() if '=' in s);need(v.get('ActiveState') in ('inactive','failed') and v.get('MainPID')=='0' and v.get('ControlPID')=='0')
  if v.get('ControlGroup'):
   cg=P('/sys/fs/cgroup'+v['ControlGroup']);need(not cg.exists() or all(not f.read_text().strip() for f in cg.rglob('cgroup.procs')))
 def dirset(p,gid):os.chown(p,0,gid);os.chmod(p,0o750)

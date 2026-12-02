@@ -30,7 +30,9 @@ def verify(path,node):
  if not isinstance(manifest,dict) or manifest.get('format')!='current-single-database-config-capture-v1' or manifest.get('nodeId')!=node or manifest.get('includesSecrets') is not True or manifest.get('excludesBusinessData') is not True or manifest.get('excludesWarAndSources') is not True:raise ValueError('invalid configuration capture manifest')
  expected=manifest.get('files');
  if not isinstance(expected,list) or len(expected)!=len(rows) or any(not isinstance(x,dict) or rows.get(x.get('path'))!=x for x in expected):raise ValueError('configuration archive differs from captured evidence')
- required={'var/lib/codex-validation/app-config/security/tester-password','etc/apt/sources.list','etc/apt/sources.list.d/mysql-official.list','etc/apt/keyrings/mysql-official.gpg','usr/share/keyrings/ubuntu-archive-keyring.gpg','etc/fstab','etc/sysctl.conf','etc/passwd','etc/group','usr/lib/os-release','SYSTEM_REBUILD_INVENTORY.json'}
+ required={'etc/apt/sources.list','etc/apt/sources.list.d/mysql-official.list','etc/apt/keyrings/mysql-official.gpg','usr/share/keyrings/ubuntu-archive-keyring.gpg','etc/fstab','etc/sysctl.conf','etc/passwd','etc/group','usr/lib/os-release','SYSTEM_REBUILD_INVENTORY.json'}
+ tester_candidates=('var/lib/application-cluster/app-config/security/tester-password','var/lib/codex-validation/app-config/security/tester-password')
+ if sum(rows.get(name,{}).get('type')=='file' for name in tester_candidates)!=1:raise ValueError('required application identity missing or ambiguous')
  if node==2:required.update(('etc/apparmor.d/usr.sbin.mysqld','etc/apparmor.d/local/usr.sbin.mysqld'))
  if any(rows.get(name,{}).get('type')!='file' for name in required) or rows.get('etc/os-release',{}).get('type') not in ('file','symlink'):raise ValueError('required rebuild evidence missing')
  if any(rows.get(name,{}).get('type')!='directory' for name in ('etc/sysctl.d','etc/ufw','etc/letsencrypt/accounts')):raise ValueError('required configuration directory missing')
